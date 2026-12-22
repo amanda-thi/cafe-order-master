@@ -41,28 +41,16 @@ Use the supplied reference screenshots as visual inspiration, not as exact asset
 - Sales reports with date filters.
 
 ## 4. Routes
-Initial frontend scaffolding:
+Implemented routes (`frontend/src/routes/AppRoutes.jsx`):
 - `/login`
-- `/menu/:slug` — public customer menu entry; QR/table resolution may be added in ordering phase.
-- `/cashier`
-- `/admin`
+- `/qr/:token` — resolves a table QR token, creates a customer session, then redirects to `/menu/:slug`.
+- `/menu/:slug` — public customer menu entry (`?qr=` also accepted); `/menu/:slug/status` shows order tracking/payment.
+- `/mock-pay/:externalPaymentId` — dev-only mock gateway simulation page.
+- `/cashier` → redirects to `/cashier/pos`; nested: `/cashier/pos`, `/cashier/orders`, `/cashier/orders/:orderId`, `/cashier/inventory`, `/cashier/reports` (weekly report). Accessible to `CASHIER` and `ADMIN`.
+- `/admin` → redirects to `/admin/overview`; nested: `/admin/overview`, `/admin/orders`, `/admin/orders/:orderId`, `/admin/payments`, `/admin/products`, `/admin/categories`, `/admin/tables`, `/admin/staff`, `/admin/inventory`, `/admin/reports`, `/admin/knowledge`, `/admin/settings`. `ADMIN` only.
+- `*` → not-found page.
 
-Suggested nested routes:
-- `/cashier/orders`
-- `/cashier/orders/:orderId`
-- `/cashier/pos`
-- `/cashier/inventory`
-- `/admin/overview`
-- `/admin/products`
-- `/admin/categories`
-- `/admin/tables`
-- `/admin/staff`
-- `/admin/inventory`
-- `/admin/reports`
-- `/admin/knowledge`
-- `/admin/settings`
-
-Route names may be adjusted only if `API_CONTRACT.md` and frontend navigation are updated consistently.
+Route names may be adjusted only if `API_CONTRACT.md` and frontend navigation are updated consistently. (The admin orders/payments and cashier reports routes plus `/mock-pay/:externalPaymentId` are additions made in Phases 3–5.)
 
 ## 5. Shared UI Components
 Build reusable components where useful:

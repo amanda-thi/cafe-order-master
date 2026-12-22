@@ -42,6 +42,7 @@ def menu_world(db, world):
             category_id=category.id,
             name=f"Kopi {suffix}",
             price=price,
+            stock_quantity=100,
             is_available=True,
             is_active=True,
         )

@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { buildDemoMenu } from '../data/demoMenu.js';
 import { apiRequest } from '../services/apiClient.js';
+import { normalizeMenu } from '../utils/normalizeMenu.js';
 
 /**
  * Public customer store for the QR ordering flow.
@@ -25,49 +27,18 @@ function writeJSON(key, value) {
   else localStorage.setItem(key, JSON.stringify(value));
 }
 
-/** Map API products/options to the UI model used by shared menu components. */
-function normalizeMenu(data) {
-  return {
-    cafe: data.cafe,
-    table: data.table,
-    categories: (data.categories || []).map((c) => ({
-      id: c.id,
-      name: c.name,
-      description: c.description,
-      sortOrder: c.sort_order,
-    })),
-    products: (data.products || []).map((p) => ({
-      id: p.id,
-      categoryId: p.category_id,
-      name: p.name,
-      description: p.description,
-      imageUrl: p.image_url,
-      price: Number(p.price),
-      stockQuantity: p.stock_quantity,
-      isAvailable: Boolean(p.is_available),
-      options: (p.options || []).map((o) => ({
-        id: o.id,
-        name: o.name,
-        required: Boolean(o.is_required),
-        minSelect: o.min_select,
-        maxSelect: o.max_select,
-        values: (o.values || []).map((v) => ({
-          id: v.id,
-          label: v.label,
-          priceDelta: Number(v.price_delta),
-          available: Boolean(v.is_available),
-        })),
-      })),
-    })),
-  };
-}
+/** Map API products/options to the UI model used by the shared menu components. */
+
+export const DEMO_SESSION_TOKEN = 'demo-session';
+export const DEMO_ORDER_TOKEN = 'demo-order-token';
 
 export function cartLineKey(item) {
   const optionIds = [...(item.selectedOptions || [])]
     .map((o) => `${o.option_id}:${o.value_id}`)
     .sort()
     .join('|');
-  return `${item.product.id}::${optionIds}`;
+  const notes = (item.notes || '').trim().toLowerCase();
+  return `${item.product.id}::${optionIds}::${notes}`;
 }
 
 export function CustomerProvider({ slug, qrToken = null, children }) {
@@ -76,6 +47,7 @@ export function CustomerProvider({ slug, qrToken = null, children }) {
   const [cart, setCart] = useState(() => readJSON(storageKey(slug, 'cart')) || []);
   const [status, setStatus] = useState('idle'); // idle | loading | ready | error
   const [error, setError] = useState(null);
+  const [isDemo, setIsDemo] = useState(false);
   const initialised = useRef(false);
 
   useEffect(() => {
@@ -144,8 +116,25 @@ export function CustomerProvider({ slug, qrToken = null, children }) {
           cafe: data.cafe,
           table_name: data.table?.table_name ?? prev?.table_name,
         }));
+        setIsDemo(false);
         setStatus('ready');
       } catch (err) {
+        // Dev preview without a backend: fall back to the demo menu so the UI
+        // stays reviewable. Vite's proxy reports an unreachable backend as 500,
+        // a direct fetch failure has no status; real 4xx errors still surface.
+        if (import.meta.env.DEV && (!err.status || err.status >= 500)) {
+          const demo = buildDemoMenu(slug);
+          setSession({
+            session_token: DEMO_SESSION_TOKEN,
+            cafe: demo.cafe,
+            table_id: demo.table?.id ?? null,
+            table_name: demo.table?.table_name ?? null,
+          });
+          setMenu(normalizeMenu(demo));
+          setIsDemo(true);
+          setStatus('ready');
+          return;
+        }
         setError(err);
         setStatus('error');
       }
@@ -191,6 +180,43 @@ export function CustomerProvider({ slug, qrToken = null, children }) {
 
   const placeOrder = useCallback(
     async (customerNote) => {
+      // Demo preview: build the order locally so the tracking screen can be reviewed.
+      if (isDemo) {
+        const total = cart.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
+        const order = {
+          id: 'demo-order',
+          order_number: '000001',
+          order_token: DEMO_ORDER_TOKEN,
+          order_status: 'PENDING_PAYMENT',
+          payment_status: 'UNPAID',
+          subtotal: total,
+          discount_total: 0,
+          tax_total: 0,
+          grand_total: total,
+          customer_note: customerNote || null,
+          table_name: menu?.table?.table_name ?? 'Demo',
+          created_at: new Date().toISOString(),
+          payments: [],
+          items: cart.map((item, index) => ({
+            id: `demo-item-${index}`,
+            product_id: item.product.id,
+            product_name: item.product.name,
+            quantity: item.quantity,
+            unit_price: item.unitPrice,
+            line_total: item.unitPrice * item.quantity,
+            notes: item.notes || null,
+            options: (item.selectedOptions || []).map((o) => ({
+              option_name: o.option_name,
+              value_name: o.value_name,
+              price_delta: o.price_delta ?? 0,
+            })),
+          })),
+        };
+        writeJSON(storageKey(slug, 'order'), order);
+        clearCart();
+        return order;
+      }
+
       const token = session?.session_token;
       if (!token) throw new Error('Sesi pesanan tidak ditemukan. Muat ulang halaman.');
       const payload = {
@@ -198,7 +224,8 @@ export function CustomerProvider({ slug, qrToken = null, children }) {
         items: cart.map((item) => ({
           product_id: item.product.id,
           quantity: item.quantity,
-          selected_options: item.selectedOptions.map((o) => ({
+          notes: item.notes || null,
+          selected_options: (item.selectedOptions || []).map((o) => ({
             option_id: o.option_id,
             value_id: o.value_id,
           })),
@@ -213,7 +240,7 @@ export function CustomerProvider({ slug, qrToken = null, children }) {
       clearCart();
       return order;
     },
-    [session, cart, clearCart, slug],
+    [session, cart, clearCart, slug, isDemo, menu],
   );
 
   const cartTotal = useMemo(
@@ -231,6 +258,7 @@ export function CustomerProvider({ slug, qrToken = null, children }) {
     cartCount,
     status,
     error,
+    isDemo,
     addToCart,
     updateQuantity,
     removeItem,

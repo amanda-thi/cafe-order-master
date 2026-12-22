@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 import { formatIDR } from '../../utils/formatIDR.js';
 import Button from '../ui/Button.jsx';
 import Dialog from '../ui/Dialog.jsx';
+import { Textarea } from '../ui/Field.jsx';
 
 /**
  * Product customization sheet (mobile bottom sheet on phones).
  * Works on the normalized product model from useCustomer():
- * { id, name, description, imageUrl, price, options: [{ id, name, required, values: [{ id, label, priceDelta, available }] }] }
+ * { id, name, description, imageUrl, price, options: [{ id, name, optionType, required, minSelect, maxSelect, values: [{ id, label, priceDelta, available }] }] }
  */
 export default function ProductDetailModal({ product, open, onClose, onAddToCart }) {
-  const [selected, setSelected] = useState({});
+  const [selected, setSelected] = useState({}); // optionId -> valueId[] (always arrays)
   const [quantity, setQuantity] = useState(1);
+  const [notes, setNotes] = useState('');
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -18,41 +20,69 @@ export default function ProductDetailModal({ product, open, onClose, onAddToCart
     const initial = {};
     product.options.forEach((opt) => {
       const first = opt.values.find((v) => v.available);
-      if (opt.required && first) initial[opt.id] = first.id;
+      if (opt.required && first) initial[opt.id] = [first.id];
     });
     setSelected(initial);
     setQuantity(1);
+    setNotes('');
     setError(null);
   }, [open, product]);
 
   if (!product) return null;
 
+  const isMultiple = (opt) => opt.optionType === 'MULTIPLE';
+  const chosenFor = (opt) => selected[opt.id] || [];
+
+  const toggleValue = (opt, valueId) => {
+    setSelected((prev) => {
+      const current = prev[opt.id] || [];
+      if (!isMultiple(opt)) return { ...prev, [opt.id]: [valueId] };
+      if (current.includes(valueId)) {
+        return { ...prev, [opt.id]: current.filter((id) => id !== valueId) };
+      }
+      const max = Math.max(1, opt.maxSelect || 1);
+      const next = current.length >= max ? [...current.slice(1), valueId] : [...current, valueId];
+      return { ...prev, [opt.id]: next };
+    });
+  };
+
   const optionDelta = product.options.reduce((acc, opt) => {
-    const value = opt.values.find((v) => v.id === selected[opt.id]);
-    return acc + (value ? value.priceDelta : 0);
+    return (
+      acc +
+      opt.values
+        .filter((v) => chosenFor(opt).includes(v.id))
+        .reduce((sum, v) => sum + v.priceDelta, 0)
+    );
   }, 0);
   const unitPrice = product.price + optionDelta;
   const lineTotal = unitPrice * quantity;
 
   const handleAdd = () => {
     for (const opt of product.options) {
-      if (opt.required && !selected[opt.id]) {
+      const count = chosenFor(opt).length;
+      if (opt.required && count === 0) {
         setError(`Pilih "${opt.name}" terlebih dahulu.`);
         return;
       }
+      if (isMultiple(opt) && opt.minSelect > 0 && count < opt.minSelect) {
+        setError(`Pilih minimal ${opt.minSelect} pilihan untuk "${opt.name}".`);
+        return;
+      }
     }
-    const selectedOptions = Object.entries(selected).map(([optionId, valueId]) => {
-      const opt = product.options.find((o) => o.id === optionId);
-      const val = opt.values.find((v) => v.id === valueId);
-      return {
-        option_id: optionId,
-        value_id: valueId,
-        option_name: opt.name,
-        value_name: val.label,
-        price_delta: val.priceDelta,
-      };
-    });
-    onAddToCart({ product, quantity, selectedOptions, unitPrice, lineTotal });
+    const selectedOptions = product.options.flatMap((opt) =>
+      chosenFor(opt).map((valueId) => {
+        const val = opt.values.find((v) => v.id === valueId);
+        return {
+          option_id: opt.id,
+          value_id: valueId,
+          option_name: opt.name,
+          value_name: val.label,
+          price_delta: val.priceDelta,
+        };
+      }),
+    );
+    const cleanNotes = notes.trim().slice(0, 200) || null;
+    onAddToCart({ product, quantity, selectedOptions, unitPrice, lineTotal, notes: cleanNotes });
     onClose();
   };
 
@@ -65,38 +95,59 @@ export default function ProductDetailModal({ product, open, onClose, onAddToCart
         {product.description && <p className="text-sm text-muted">{product.description}</p>}
         <p className="text-lg font-extrabold text-primary">{formatIDR(product.price)}</p>
 
-        {product.options.map((opt) => (
-          <div key={opt.id} className="border-t border-line pt-3">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-bold">{opt.name}</span>
-              {opt.required && <span className="text-xs font-semibold text-primary">Wajib</span>}
+        {product.options.map((opt) => {
+          const chosen = chosenFor(opt);
+          const multiple = isMultiple(opt);
+          return (
+            <div key={opt.id} className="border-t border-line pt-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-sm font-bold">{opt.name}</span>
+                <span className="shrink-0 text-xs font-semibold text-primary">
+                  {multiple
+                    ? `Pilih ${opt.minSelect || 0}–${opt.maxSelect || 1}`
+                    : opt.required
+                      ? 'Wajib'
+                      : 'Opsional'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {opt.values.map((val) => {
+                  const isSelected = chosen.includes(val.id);
+                  return (
+                    <button
+                      key={val.id}
+                      type="button"
+                      disabled={!val.available}
+                      aria-pressed={isSelected}
+                      onClick={() => toggleValue(opt, val.id)}
+                      className={`rounded-xl border p-3 text-left text-sm transition-colors ${
+                        isSelected
+                          ? 'border-primary bg-primary-soft font-bold text-primary'
+                          : 'border-line bg-surface text-ink hover:bg-canvas'
+                      } ${!val.available ? 'cursor-not-allowed opacity-50' : ''}`}
+                    >
+                      <div>{val.label}</div>
+                      {val.priceDelta > 0 && (
+                        <div className="mt-0.5 text-xs text-muted">+{formatIDR(val.priceDelta)}</div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {opt.values.map((val) => {
-                const isSelected = selected[opt.id] === val.id;
-                return (
-                  <button
-                    key={val.id}
-                    type="button"
-                    disabled={!val.available}
-                    aria-pressed={isSelected}
-                    onClick={() => setSelected((prev) => ({ ...prev, [opt.id]: val.id }))}
-                    className={`rounded-xl border p-3 text-left text-sm transition-colors ${
-                      isSelected
-                        ? 'border-primary bg-primary-soft font-bold text-primary'
-                        : 'border-line bg-surface text-ink hover:bg-canvas'
-                    } ${!val.available ? 'cursor-not-allowed opacity-50' : ''}`}
-                  >
-                    <div>{val.label}</div>
-                    {val.priceDelta > 0 && (
-                      <div className="mt-0.5 text-xs text-muted">+{formatIDR(val.priceDelta)}</div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+          );
+        })}
+
+        <div className="border-t border-line pt-3">
+          <Textarea
+            label="Catatan item (opsional)"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Contoh: tanpa gula, es sedikit"
+            maxLength={200}
+            rows={2}
+          />
+        </div>
 
         <div className="flex items-center justify-between border-t border-line pt-4">
           <span className="font-bold">Jumlah</span>

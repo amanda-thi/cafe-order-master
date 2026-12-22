@@ -67,6 +67,9 @@ class Order(EntityMixin, Base):
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan", passive_deletes=True
     )
+    payments: Mapped[list["Payment"]] = relationship(
+        back_populates="order", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class CafeOrderCounter(EntityMixin, Base):
@@ -96,6 +99,7 @@ class OrderItem(EntityMixin, Base):
     quantity: Mapped[int] = mapped_column(Integer)
     unit_price_snapshot: Mapped[float] = mapped_column(Numeric(12, 2))
     line_total: Mapped[float] = mapped_column(Numeric(12, 2))
+    notes: Mapped[str | None] = mapped_column(String(300))
 
     order: Mapped[Order] = relationship(back_populates="items")
     options: Mapped[list["OrderItemOption"]] = relationship(

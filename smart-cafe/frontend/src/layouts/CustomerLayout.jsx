@@ -1,6 +1,7 @@
 import { BookOpen, ClipboardList, Coffee, ShoppingBag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useParams, useSearchParams } from 'react-router';
+import AiChatWidget from '../components/ai/AiChatWidget.jsx';
 import CartSummary from '../components/menu/CartSummary.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
 import { Textarea } from '../components/ui/Field.jsx';
@@ -38,7 +39,7 @@ export default function CustomerLayout() {
 }
 
 function CustomerShell({ slug }) {
-  const { session, menu, cart, cartCount, cartTotal, updateQuantity, removeItem, placeOrder, status } = useCustomer();
+  const { session, menu, cart, cartCount, cartTotal, updateQuantity, removeItem, placeOrder, status, isDemo } = useCustomer();
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [note, setNote] = useState('');
@@ -76,6 +77,11 @@ function CustomerShell({ slug }) {
           <p className="truncate text-lg font-extrabold">{cafeName}</p>
           <p className="text-sm text-white/80">{tableName ? `Meja ${tableName}` : 'Pesan langsung dari meja'}</p>
         </div>
+        {isDemo && (
+          <span className="ml-auto shrink-0 rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-forest">
+            Data contoh
+          </span>
+        )}
       </header>
 
       <main className="flex-1 p-4">
@@ -120,11 +126,12 @@ function CustomerShell({ slug }) {
               <div key={index} className="flex justify-between gap-3 text-sm">
                 <span className="min-w-0">
                   <span className="font-semibold">{item.quantity}× {item.product.name}</span>
-                  {item.selectedOptions.length > 0 && (
+                  {item.selectedOptions?.length > 0 && (
                     <span className="block text-xs text-muted">
                       {item.selectedOptions.map((o) => o.value_name).filter(Boolean).join(', ')}
                     </span>
                   )}
+                  {item.notes && <span className="block text-xs text-brown">Catatan: {item.notes}</span>}
                 </span>
                 <span className="shrink-0 font-semibold">{formatIDR(item.unitPrice * item.quantity)}</span>
               </div>
@@ -159,6 +166,8 @@ function CustomerShell({ slug }) {
           </Button>
         </div>
       </Dialog>
+
+      <AiChatWidget />
     </div>
   );
 }

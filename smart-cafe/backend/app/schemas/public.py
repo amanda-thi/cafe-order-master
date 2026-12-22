@@ -63,13 +63,21 @@ class CartItemOptionInput(BaseModel):
 
 class CartItemInput(BaseModel):
     product_id: uuid.UUID
-    quantity: int = Field(gt=0)
+    quantity: int = Field(gt=0, le=999)
     selected_options: list[CartItemOptionInput] = Field(default_factory=list)
+    notes: str | None = Field(default=None, max_length=300)
 
 
 class OrderCreateRequest(BaseModel):
     customer_note: str | None = Field(default=None, max_length=500)
-    items: list[CartItemInput] = Field(min_length=1)
+    items: list[CartItemInput] = Field(min_length=1, max_length=100)
+
+
+
+class PublicOrderCreateRequest(OrderCreateRequest):
+    """Contract alias: POST /public/orders with the session token in the body."""
+
+    session_token: str = Field(min_length=1, max_length=200)
 
 
 class OrderItemOptionOut(BaseModel):
@@ -85,6 +93,7 @@ class OrderItemOut(BaseModel):
     quantity: int
     unit_price: float
     line_total: float
+    notes: str | None = None
     options: list[OrderItemOptionOut]
 
 
@@ -102,3 +111,4 @@ class OrderOut(BaseModel):
     table_name: str | None = None
     created_at: str
     items: list[OrderItemOut]
+    payments: list[dict] = Field(default_factory=list)

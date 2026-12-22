@@ -4,6 +4,7 @@ import { cn } from '../../utils/cn.js';
 
 const placements = {
   modal: 'm-auto w-[min(32rem,calc(100%-2rem))] rounded-2xl',
+  wide: 'm-auto max-h-[92dvh] w-[min(60rem,calc(100%-2rem))] rounded-2xl',
   left: 'mr-auto h-dvh max-h-none w-72 max-w-[85%]',
   right: 'ml-auto h-dvh max-h-none w-96 max-w-[90%]',
   bottom: 'mt-auto mx-auto w-full max-w-xl max-h-[85dvh] rounded-t-2xl',

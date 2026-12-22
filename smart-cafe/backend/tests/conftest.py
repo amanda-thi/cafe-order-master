@@ -23,12 +23,27 @@ if not TEST_URL or not (make_url(TEST_URL).database or "").endswith("_test"):
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["JWT_SECRET"] = secrets.token_urlsafe(48)
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
+os.environ.setdefault("ENVIRONMENT", "test")
+os.environ.setdefault("PAYMENT_PROVIDER", "mock")
+os.environ.setdefault("PAYMENT_MOCK_SECRET", "test-mock-webhook-secret")
+# Keep tests hermetic: never call a real AI provider even if backend/.env has GROQ_API_KEY.
+os.environ["GROQ_API_KEY"] = ""
 
 from app.api.deps import TenantContext, require_role  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.db.session import get_engine  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.models import Cafe, CafeMembership, Role, User  # noqa: E402
+from app.models import (  # noqa: E402
+    Cafe,
+    CafeMembership,
+    CafeTable,
+    Category,
+    Product,
+    ProductOption,
+    ProductOptionValue,
+    Role,
+    User,
+)
 
 PASSWORD = secrets.token_urlsafe(12)
 
@@ -108,6 +123,68 @@ def login(client):
         return response.json()["data"]
 
     return _login
+
+
+@pytest.fixture
+def catalog(db, world):
+    """Cafe A and B each with a category, stocked product, required option and active table."""
+    caf = world["cafes"]
+
+    def build(cafe, suffix, price, stock):
+        category = Category(id=uuid.uuid4(), cafe_id=cafe.id, name=f"Makanan {suffix}", sort_order=1)
+        db.add(category)
+        db.flush()
+        product = Product(
+            id=uuid.uuid4(),
+            cafe_id=cafe.id,
+            category_id=category.id,
+            name=f"Kopi {suffix}",
+            slug=f"kopi-{suffix.lower()}",
+            price=price,
+            stock_quantity=stock,
+            low_stock_threshold=10,
+            is_available=True,
+            is_active=True,
+        )
+        db.add(product)
+        db.flush()
+        option = ProductOption(
+            id=uuid.uuid4(),
+            cafe_id=cafe.id,
+            product_id=product.id,
+            name="Ukuran",
+            option_type="SINGLE",
+            is_required=True,
+            min_select=1,
+            max_select=1,
+        )
+        db.add(option)
+        db.flush()
+        small = ProductOptionValue(
+            id=uuid.uuid4(), cafe_id=cafe.id, option_id=option.id, label="Regular", price_delta=0
+        )
+        large = ProductOptionValue(
+            id=uuid.uuid4(), cafe_id=cafe.id, option_id=option.id, label="Large", price_delta=5000
+        )
+        db.add_all([small, large])
+        table = CafeTable(
+            id=uuid.uuid4(),
+            cafe_id=cafe.id,
+            table_name=f"Meja {suffix}",
+            public_token=f"qr-{suffix.lower()}-" + secrets.token_urlsafe(16),
+            capacity=4,
+        )
+        db.add(table)
+        db.commit()
+        return {
+            "category": category,
+            "product": product,
+            "option": option,
+            "values": {"small": small, "large": large},
+            "table": table,
+        }
+
+    return {"a": build(caf["a"], "A", 20000, 100), "b": build(caf["b"], "B", 30000, 100), "cafes": caf}
 
 
 @pytest.fixture

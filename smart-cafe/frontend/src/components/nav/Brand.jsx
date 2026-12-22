@@ -6,7 +6,7 @@ export default function Brand() {
       <span className="grid size-9 place-items-center rounded-xl bg-primary text-white">
         <Coffee className="size-5" aria-hidden="true" />
       </span>
-      Smart Cafe
+      Suji Resto &amp; Cafe
     </span>
   );
 }

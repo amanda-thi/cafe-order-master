@@ -3,16 +3,34 @@
 /* Design tokens: change colors and type here only. */
 @theme {
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --color-canvas: #f4f6fb;
-  --color-surface: #ffffff;
-  --color-line: #e2e7f1;
-  --color-ink: #14213d;
-  --color-muted: #586482;
-  --color-primary: #2447e8;
-  --color-primary-strong: #1a36bd;
-  --color-primary-soft: #e9edfd;
-  --color-roast: #5a3a2a;
-  --color-roast-soft: #f3ebe4;
+
+  /* Palette */
+  /* Primary */
+  --color-forest: #2b4523;
+  --color-olive: #475b28;
+  /* Accent */
+  --color-gold: #d6b65a;
+  --color-champagne: #f0e7c2;
+  /* Background */
+  --color-ivory: #f7f1e6;
+  --color-cream: #edd7c0;
+  /* Supporting */
+  --color-terracotta: #bb793a;
+  --color-brown: #895d25;
+  /* Text */
+  --color-text: #454438;
+
+  /* Semantic tokens used by components (mapped to the palette). */
+  --color-canvas: var(--color-ivory);
+  --color-surface: #fffdf7;
+  --color-line: #e5d8c3;
+  --color-ink: var(--color-text);
+  --color-muted: #78794d;
+  --color-primary: var(--color-forest);
+  --color-primary-strong: #1f331a;
+  --color-primary-soft: var(--color-champagne);
+  --color-roast: var(--color-olive);
+  --color-roast-soft: var(--color-cream);
 }
 
 @layer base {

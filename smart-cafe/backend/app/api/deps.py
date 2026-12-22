@@ -73,3 +73,7 @@ def require_role(*roles: Role):
         return TenantContext(cafe_id=membership.cafe_id, user_id=user.id, role=membership.role)
 
     return dependency
+
+
+CashierContext = Annotated[TenantContext, Depends(require_role(Role.ADMIN, Role.CASHIER))]
+AdminContext = Annotated[TenantContext, Depends(require_role(Role.ADMIN))]

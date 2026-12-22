@@ -33,11 +33,11 @@ A user may belong to one or more cafes through `cafe_memberships`. Authorization
 3. Customer browses categories and available products.
 4. Customer selects product options and adds items to cart.
 5. Customer submits the order.
-6. Backend creates a pending-payment order and payment request.
-7. Payment provider sends a signed webhook.
-8. Backend verifies the webhook, amount, provider reference, and event idempotency.
-9. On verified successful payment, order is confirmed and stock is deducted exactly once.
-10. Cashier prepares the order and updates status; customer can track it.
+6. Backend creates a pending-payment order and reserves stock atomically (see §6). Payment is requested via `POST /public/orders/{order_id}/payment` (the customer status page offers "Bayar sekarang"; the cashier POS order endpoint also attempts it automatically).
+7. Payment provider sends a signed webhook to `/webhooks/payments/{provider}`.
+8. Backend verifies the webhook signature, amount, provider reference, and event idempotency.
+9. On verified successful payment, the order is confirmed (`CONFIRMED`) and `paid_at` is set; stock was already reserved at order creation and is **not** deducted again.
+10. Cashier prepares the order and updates status; customer can track it (polling; lazy expiry cancels unpaid orders after the payment window).
 
 ## 5. Order and Payment Statuses
 Order status:
@@ -61,12 +61,12 @@ Keep payment status separate from order status. Define and enforce valid transit
 
 ## 6. Inventory Rules
 Inventory tracks finished products only, not raw ingredients.
-- Stock is deducted only after verified payment success / confirmed order.
-- Prevent overselling under concurrent orders using database transactions and row-level locking or an equivalent safe mechanism.
-- If stock is reserved while payment is pending, reservation must expire/release safely on payment expiry or cancellation.
+- **Implemented policy: stock is reserved at order creation** (both QR and cashier orders), because the MVP has no separate reservation table and must never oversell between order creation and payment. Verified payment only transitions status; it never deducts stock again.
+- Prevent overselling under concurrent orders using database transactions and row-level locking (`SELECT … FOR UPDATE` on affected products, ordered by product id) or an equivalent safe mechanism.
+- Since stock is reserved while payment is pending, the reservation expires/releases safely on payment expiry or cancellation (`RETURN` movement); cancel of a paid or completed order is rejected.
 - Every change creates a stock movement record: `IN`, `OUT`, `SALE`, `RETURN`, or `ADJUSTMENT`.
-- Store reason, quantity delta, actor, related order when applicable, and timestamp.
-- Webhook retries must never deduct stock twice.
+- Store reason, quantity delta (`quantity`), previous/new stock, actor (`created_by`), related order (`reference_order_id`) when applicable, and timestamp. Manual adjustments require a reason.
+- Webhook retries must never deduct stock twice (and duplicates are rejected via `payment_webhook_events`).
 
 ## 7. AI Assistant Rules
 - Customer-facing AI only in MVP.
@@ -96,9 +96,9 @@ Inventory tracks finished products only, not raw ingredients.
 - JWT-based staff authentication
 
 ### Integrations
-- Groq API through a provider adapter.
-- Payment gateway through a provider-agnostic adapter. Provider is not selected yet; evaluate providers such as Midtrans or Xendit separately and begin with sandbox mode.
-- Frontend can be deployed to Vercel or an equivalent static frontend host; backend requires a Python-compatible host.
+- Groq API through a provider adapter (`app/integrations/ai/groq.py`, selected by `AI_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_BASE_URL`). Without `GROQ_API_KEY` the chat endpoint returns 503 `AI_NOT_CONFIGURED`.
+- Payment gateway through a provider-agnostic adapter (`app/integrations/payments/`). Provider is still not selected; evaluate providers such as Midtrans or Xendit separately and begin with sandbox mode. Only `MockGateway` is implemented (dev/test); it is refused in production (`ENVIRONMENT=production` → 503 `PAYMENT_NOT_CONFIGURED`). A dev-only endpoint `POST /dev/mock-payments/{external_payment_id}/settle` emits a signed mock webhook and returns 404 in production.
+- Frontend can be deployed to Vercel or an equivalent static frontend host; backend requires a Python-compatible host. Uploaded images are stored in `UPLOADS_DIR` (local disk by default; use persistent/object storage in production). Vite proxies `/api` and `/uploads` to the backend in dev.
 
 ## 9. Engineering Principles
 - API prefix: `/api/v1`.
@@ -111,3 +111,11 @@ Inventory tracks finished products only, not raw ingredients.
 - Never commit `.env` files or secrets.
 - Keep frontend and backend contracts aligned through `API_CONTRACT.md`.
 - Do not introduce dependencies or architectural changes without a clear need.
+
+## 10. Implementation Notes (Phases 3–5)
+- **Stock reservation at creation** replaces the original "deduct after payment" wording; see §4/§6 and `API_CONTRACT.md` "Stock reservation policy". `stock_movements` is the append-only ledger.
+- **Order numbers** are allocated transactionally through `cafe_order_counters` (`INSERT … ON CONFLICT DO UPDATE … RETURNING`), not the original `SELECT … FOR UPDATE` lookup (that was replaced in Phase 2).
+- **Soft deletes** for products, categories, tables, staff memberships, and knowledge (`is_active=false`), preserving historical order snapshots and stock movements.
+- **Payments** are stored per attempt in `payments`; webhook idempotency uses `payment_webhook_events (provider, external_event_id)`. Payment expiry is lazy (`expire_if_overdue`) rather than a background worker.
+- **Reports** count revenue only from orders with `payment_status=PAID`, attributed to `paid_at` in the cafe timezone.
+- **Frontend additions:** Recharts (reports), `qrcode.react` (table QR), custom `useApi` hook, shared staff pages under `pages/staff/`, admin pages, customer AI widget, `/mock-pay/:externalPaymentId` dev route. In DEV only, the customer menu and POS show read-only demo data ("Data contoh") when the backend is unreachable; production shows the real error state.

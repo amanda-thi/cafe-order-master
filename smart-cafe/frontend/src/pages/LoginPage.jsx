@@ -35,7 +35,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="grid min-h-dvh place-items-center p-4 bg-background">
+    <main className="grid min-h-dvh place-items-center p-4 bg-canvas">
       <Card className="w-full max-w-sm p-6">
         <Brand />
         <h1 className="mt-6 text-2xl font-extrabold tracking-tight">Masuk staf</h1>

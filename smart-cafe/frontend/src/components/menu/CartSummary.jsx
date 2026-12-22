@@ -3,7 +3,13 @@ import { formatIDR } from '../../utils/formatIDR.js';
 import Button from '../ui/Button.jsx';
 import { EmptyState } from '../ui/States.jsx';
 
-export default function CartSummary({ cart, onUpdateQuantity, onRemoveItem, onCheckout, actionLabel }) {
+export default function CartSummary({
+  cart = [],
+  onUpdateQuantity,
+  onRemoveItem,
+  onCheckout,
+  actionLabel,
+}) {
   const subtotal = cart.reduce((acc, item) => acc + item.lineTotal, 0);
 
   if (cart.length === 0) {
@@ -32,11 +38,12 @@ export default function CartSummary({ cart, onUpdateQuantity, onRemoveItem, onCh
           <div key={index} className="flex items-center justify-between border-b border-line pb-3">
             <div className="min-w-0 flex-1 pr-3">
               <p className="font-bold truncate">{item.product.name}</p>
-              {item.selectedOptions.length > 0 && (
+              {item.selectedOptions?.length > 0 && (
                 <p className="text-xs text-muted truncate">
                   {item.selectedOptions.map(opt => opt.value_name || opt.value_id).join(', ')}
                 </p>
               )}
+              {item.notes && <p className="text-xs text-brown truncate">Catatan: {item.notes}</p>}
               <p className="text-sm font-semibold text-primary mt-1">{formatIDR(item.lineTotal)}</p>
             </div>
             <div className="flex items-center gap-2 shrink-0">

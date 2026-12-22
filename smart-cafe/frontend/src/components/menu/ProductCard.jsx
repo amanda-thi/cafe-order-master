@@ -26,7 +26,9 @@ export default function ProductCard({ product, layout = 'tile', onAdd }) {
         {product ? (
           <>
             <h3 className="truncate font-bold">{product.name}</h3>
-            <p className="line-clamp-2 text-sm text-muted">{product.description}</p>
+            {product.description && (
+              <p className="line-clamp-2 text-sm text-muted">{product.description}</p>
+            )}
           </>
         ) : (
           <>

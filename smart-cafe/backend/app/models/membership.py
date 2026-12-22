@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, EntityMixin
 from app.models.cafe import Cafe
+from app.models.user import User
 
 
 class Role(str, enum.Enum):
@@ -27,3 +28,4 @@ class CafeMembership(EntityMixin, Base):
     is_active: Mapped[bool] = mapped_column(server_default=text("true"))
 
     cafe: Mapped[Cafe] = relationship()
+    user: Mapped[User] = relationship()
