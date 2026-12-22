@@ -49,7 +49,9 @@ def schema(alembic_config):
 @pytest.fixture(autouse=True)
 def clean_tables(schema):
     with get_engine().begin() as connection:
-        connection.execute(text("TRUNCATE auth_sessions, cafe_memberships, users, cafes"))
+        connection.execute(
+            text("TRUNCATE auth_sessions, cafe_memberships, users, cafes CASCADE")
+        )
 
 
 @pytest.fixture

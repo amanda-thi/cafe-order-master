@@ -7,6 +7,7 @@ import { CashierInventoryPage, OrderDetailPage, OrdersPage } from '../pages/cash
 import PosPage from '../pages/cashier/PosPage.jsx';
 import MenuPage from '../pages/customer/MenuPage.jsx';
 import OrderStatusPage from '../pages/customer/OrderStatusPage.jsx';
+import QrEntryPage from '../pages/customer/QrEntryPage.jsx';
 import LoginPage from '../pages/LoginPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 import PlaceholderPage from '../pages/PlaceholderPage.jsx';
@@ -19,6 +20,8 @@ export default function AppRoutes() {
     <Routes>
       <Route index element={<Navigate to="/login" replace />} />
       <Route path="login" element={<LoginPage />} />
+
+      <Route path="qr/:token" element={<QrEntryPage />} />
 
       <Route path="menu/:slug" element={<CustomerLayout />}>
         <Route index element={<MenuPage />} />

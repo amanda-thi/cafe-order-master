@@ -1,7 +1,7 @@
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import auth, health
+from app.api.v1 import auth, health, public
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 
@@ -21,6 +21,7 @@ def create_app() -> FastAPI:
     api = APIRouter(prefix="/api/v1")
     api.include_router(health.router)
     api.include_router(auth.router)
+    api.include_router(public.router)
     app.include_router(api)
     return app
 

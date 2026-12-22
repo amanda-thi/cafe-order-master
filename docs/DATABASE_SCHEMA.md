@@ -39,6 +39,16 @@
 - timestamps
 - unique `(cafe_id, user_id)`
 
+### `auth_sessions`
+- `id` UUID PK
+- `user_id` FK -> users
+- `refresh_token_hash` SHA-256 of the current refresh token
+- `expires_at`
+- `revoked_at` nullable
+- timestamps
+
+Staff login sessions. Not tenant-owned: a session belongs to a user, and cafe access is checked per request.
+
 ### `categories`
 - `id` UUID PK
 - `cafe_id` FK
@@ -95,7 +105,8 @@
 - `id` UUID PK
 - `cafe_id` FK
 - `table_id` nullable FK
-- `order_number` (unique within cafe)
+- `order_number` (unique within cafe; zero-padded per-cafe sequence)
+- `order_token_hash` SHA-256 of the customer tracking token (raw token never stored)
 - `source` enum: `QR`, `CASHIER`
 - `order_status` enum: `PENDING_PAYMENT`, `CONFIRMED`, `PREPARING`, `READY`, `COMPLETED`, `CANCELLED`, `EXPIRED`
 - `payment_status` enum: `UNPAID`, `PENDING`, `PAID`, `FAILED`, `EXPIRED`, `REFUNDED`
@@ -184,6 +195,16 @@
 - `last_activity_at`
 - timestamps
 
+Customer ordering sessions. Created from a QR token (table-bound) or a public cafe slug (no table). Expire 12 hours after creation.
+
+### `cafe_order_counters`
+- `cafe_id` unique FK -> cafes
+- `last_number` integer default 0
+- `id` UUID PK
+- timestamps
+
+Per-cafe order-number sequence. The row is locked `FOR UPDATE` during order creation so concurrent orders receive distinct sequential `order_number`s (`000001`, `000002`, …). Added in Phase 2 to satisfy the unique-within-cafe `order_number` rule transactionally.
+
 ### `ai_chat_logs`
 - `id` UUID PK
 - `cafe_id` FK
@@ -203,6 +224,14 @@ Avoid storing full chat content unless needed and disclosed; apply retention lim
 - Ensure product/category/table/order/payment relationships cannot cross cafe boundaries. Enforce with application validation and, where practical, composite constraints.
 - Check nonnegative stock, positive order item quantity, and nonnegative prices where business rules require.
 - Hash public session tokens at rest; never store raw bearer tokens.
+- Hash order tracking tokens at rest (`orders.order_token_hash`); never expose sequential IDs as authorization.
+- `cafe_tables.public_token` is the high-entropy identifier printed in the QR code (32 random bytes, URL-safe). It is an identifier, not a bearer credential: the QR endpoint issues a separate hashed customer session token.
+
+## 3b. Implemented Migration State
+- `0001_phase_1_foundation` — `cafes`, `users`, `cafe_memberships`, `auth_sessions`, enums.
+- `0002_phase_2_customer_ordering` — `categories`, `products`, `product_options`, `product_option_values`, `cafe_tables`, `customer_sessions`, `cafe_order_counters`, `orders`, `order_items`, `order_item_options`, and enums `order_source`, `order_status`, `payment_status`.
+- Tables from `payments`, `payment_webhook_events`, `stock_movements`, `cafe_knowledge`, `ai_chat_logs` are documented for later phases and are **not yet created**.
+- Check constraints added in `0002`: nonnegative prices/stock/thresholds/price deltas/totals, positive `order_items.quantity`, `grand_total >= 0`, `subtotal >= 0`.
 
 ## 4. Design Notes
 - All tenant-owned entities include `cafe_id`, including child records for defense in depth.
