@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+
+/* Design tokens: change colors and type here only. */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #f4f6fb;
+  --color-surface: #ffffff;
+  --color-line: #e2e7f1;
+  --color-ink: #14213d;
+  --color-muted: #586482;
+  --color-primary: #2447e8;
+  --color-primary-strong: #1a36bd;
+  --color-primary-soft: #e9edfd;
+  --color-roast: #5a3a2a;
+  --color-roast-soft: #f3ebe4;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Perforated receipt edge for the order summary. */
+.receipt-edge {
+  height: 10px;
+  background: radial-gradient(circle at 7px 0, transparent 6px, var(--color-surface) 6.5px) 0 0 / 14px 10px repeat-x;
+}
