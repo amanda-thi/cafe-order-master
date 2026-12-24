@@ -62,6 +62,7 @@ Keep payment status separate from order status. Define and enforce valid transit
 ## 6. Inventory Rules
 Inventory tracks finished products only, not raw ingredients.
 - **Implemented policy: stock is reserved at order creation** (both QR and cashier orders), because the MVP has no separate reservation table and must never oversell between order creation and payment. Verified payment only transitions status; it never deducts stock again.
+- Phase boundary: order creation (Phase 2 shared order engine, extended by the Phase 3–5 migration `0003`) performs the reservation; payment confirmation (Phase 3) only transitions payment/order status. The Phase 2 gate below excludes payment features, not the reservation performed by order creation. See also `API_CONTRACT.md` "Stock reservation policy".
 - Prevent overselling under concurrent orders using database transactions and row-level locking (`SELECT … FOR UPDATE` on affected products, ordered by product id) or an equivalent safe mechanism.
 - Since stock is reserved while payment is pending, the reservation expires/releases safely on payment expiry or cancellation (`RETURN` movement); cancel of a paid or completed order is rejected.
 - Every change creates a stock movement record: `IN`, `OUT`, `SALE`, `RETURN`, or `ADJUSTMENT`.

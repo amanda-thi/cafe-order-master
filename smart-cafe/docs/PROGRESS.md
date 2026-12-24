@@ -2,12 +2,13 @@
 
 ## Current Status
 - [x] Documentation baseline created and reviewed.
-- [x] Phase 1 — Foundation and multi-tenancy.
-- [x] Phase 2 — Customer QR ordering.
-- [x] Phase 3 — Cashier POS and payment (mock gateway only; real provider not selected).
-- [x] Phase 4 — Admin and finished-product inventory.
-- [x] Phase 5 — Customer AI and reporting (Groq adapter implemented; needs `GROQ_API_KEY`).
-- [ ] Phase 6 — Integration, security, and deployment — test suite, docs, env examples, and configuration done; **production deployment, real payment-gateway sandbox, and live Groq key still pending**.
+- [x] Phase 1 — Foundation and multi-tenancy. **Audit 2026-12-24: verified.**
+- [x] Phase 2 — Customer QR ordering. **Audit 2026-12-24: verified.**
+- [x] Phase 3 — Cashier POS and payment (mock gateway only; real provider not selected). **Code + tests exist; outside Phase 1–2 audit scope.**
+- [x] Phase 4 — Admin and finished-product inventory. **Code + tests exist; outside Phase 1–2 audit scope.**
+- [x] Phase 5 — Customer AI and reporting (Groq adapter implemented; needs a rotated `GROQ_API_KEY`). **Code + tests exist; outside Phase 1–2 audit scope.**
+- [ ] Phase 6 — Integration, security, and deployment — test suite, docs, env examples, and configuration done; **credential rotation, production deployment, HttpOnly token hardening, real payment-gateway sandbox, and live Groq key still pending**.
+- [x] Security cleanup & Phase 1–2 verification audit (2026-12-24) — actual `.env` removed, duplicate `docs/` removed, artifacts cleaned, results in the handoff log below and in `SECURITY.md`.
 
 ## Phase Gates
 
@@ -141,12 +142,12 @@ Append a dated entry after each bounded task:
 - **Security rules enforced:** no client `cafe_id` is trusted for public calls; sessions scoped by token→cafe; products/options must belong to the resolved cafe and be active/available; all prices recomputed server-side; raw order tokens never stored; any near-miss tracking token → 404; failed item rolls back the entire order.
 - **Frontend:** `CustomerProvider` (`hooks/useCustomer.jsx`) with session/cart/order state and localStorage persistence per slug; `CustomerLayout` shows resolved cafe + table, cart count, cart drawer, checkout confirmation with note; `MenuPage` loads menu from backend with category filter, product cards, and `ProductDetailModal` (required options, price deltas, quantity, add to cart); `CartSummary` with quantity +/− and remove; `OrderStatusPage` polls `GET /public/orders/{order_token}` every 15 s and shows status timeline, snapshots, totals; `QrEntryPage` at `/qr/:token` resolves the QR and redirects to `/menu/:slug`; `/menu/:slug?qr=` also accepted.
 - **Design:** mobile-first, white cards on light canvas, restrained blue `--color-primary`, existing tokens/components reused, loading/error/empty states included.
-- **Not implemented (by scope):** payment initiation/webhooks, stock deduction/reservation, order cancel, `/public/orders/{token}/status` alias, AI chat, admin/cashier CRUD for menu/tables (so demo data must be inserted via DB/seed until Phase 4 admin endpoints exist).
+- **Not implemented (by scope):** payment initiation/webhooks, stock deduction/reservation, order cancel, `/public/orders/{token}/status` alias, AI chat, admin/cashier CRUD for menu/tables (so demo data must be inserted via DB/seed until Phase 4 admin endpoints exist). *(Superseded: since migration `0003` the shared order engine reserves stock at order creation; see the 2026-12-24 audit entry and `PROJECT_CONTEXT.md` §6.)*
 
 #### Files changed
 - Frontend: `vite.config.js`, `pnpm-lock.yaml` (re-resolved; vite 8.4.5 kept), `pnpm-workspace.yaml` (new, pnpm `minimumReleaseAgeExclude` for vite@8.4.5), `src/App.jsx`, `src/services/apiClient.js`, `src/hooks/useSession.jsx` (renamed from `.js`), `src/hooks/useCustomer.jsx` (new), `src/pages/LoginPage.jsx`, `src/layouts/StaffLayout.jsx`, `src/layouts/CustomerLayout.jsx`, `src/routes/RequireRole.jsx`, `src/routes/AppRoutes.jsx`, `src/pages/customer/MenuPage.jsx`, `src/pages/customer/OrderStatusPage.jsx`, `src/pages/customer/QrEntryPage.jsx` (new), `src/components/menu/CartSummary.jsx`, `src/components/menu/ProductDetailModal.jsx` (new).
 - Backend: `app/models/{__init__,menu,table,customer_session,order}.py`, `app/schemas/public.py` (new), `app/services/public.py` (new), `app/api/v1/public.py` (new), `app/main.py`, `alembic/versions/0002_phase_2_customer_qr_ordering.py` (new), `tests/conftest.py` (TRUNCATE … CASCADE), `tests/test_public_qr.py` (new, 17 tests).
-- Docs: `docs/API_CONTRACT.md`, `docs/DATABASE_SCHEMA.md`, `docs/PROGRESS.md` (kept canonical copies in `smart-cafe/docs/` in sync with root `docs/`).
+- Docs: `docs/API_CONTRACT.md`, `docs/DATABASE_SCHEMA.md`, `docs/PROGRESS.md` (kept canonical copies in `smart-cafe/docs/` in sync with root `docs/`). *(Root `docs/` removed 2026-12-24; `smart-cafe/docs/` is the single canonical docs directory.)*
 
 #### APIs/contracts touched
 - Added the 8 Phase 2 public endpoints listed above (contract updated in `API_CONTRACT.md` §3 "Implemented shapes (Phase 2)").
@@ -163,7 +164,7 @@ Append a dated entry after each bounded task:
 - Demo/menu data cannot yet be created via the app: admin CRUD for categories/products/options/tables (Phase 4) does not exist, so QR/table rows and menu must be seeded manually or via a future admin endpoint/CLI.
 - Customer session tokens and the order token are stored in `localStorage` (same XSS limitation as staff tokens). Order token is persisted per slug to allow tracking after reload.
 - `customer_sessions` expiry is fixed at 12 h from creation; last activity is updated but does not extend expiry.
-- Stock is neither checked nor reserved during Phase 2 order creation (intentional; Phase 4 inventory rules).
+- Stock is neither checked nor reserved during Phase 2 order creation (intentional; Phase 4 inventory rules). *(Superseded: current implementation reserves stock atomically at order creation — see the 2026-12-24 audit entry.)*
 - Dev-only preview mode (`import.meta.env.DEV`) still allows unauthenticated access to staff placeholder pages; production builds require a real session.
 - `pnpm-workspace.yaml` was generated by pnpm 11 to allow vite@8.4.5 under its `minimumReleaseAge` policy; review before committing if the team prefers a different approach.
 
@@ -258,3 +259,82 @@ Append a dated entry after each bounded task:
   - `pytest tests/test_phase5_ai_reports.py` → **5 passed** (8.89s) setelah conftest dibuat hermetik. Full suite (100 test) terakhir lulus sebelum perubahan provider; tidak dijalankan ulang penuh.
 - **Issues/notes:** key Groq sudah terekspos di chat → disarankan rotasi nanti. Database URL di `.env` perlu diisi user/password PostgreSQL lokal user sebelum backend dijalankan.
 - **Next task:** user mengisi kredensial PostgreSQL di `.env`; lanjut gateway pembayaran asli (sandbox) lalu deployment produksi.
+
+### 2026-12-24 — Security cleanup & Phase 1–2 verification audit
+- **Date:** 2026-12-24
+- **Owner:** Audit/cleanup agent
+- **Phase/task:** Security cleanup, repository cleanup, Phase 1–2 verification, testing, scope control. Audit + cleanup only; **no new features added** and working Phase 1–2 code was not rewritten.
+
+#### Security issues fixed
+- Removed the actual exposed `smart-cafe/backend/.env` from the deliverable. Values were never printed or copied into docs.
+- Confirmed `.env` was not tracked in Git; hardened root `.gitignore` to exclude `.env`, `.env.*` (except `!.env.example`), `.venv/`, `node_modules/`, `dist/`, `__pycache__/`, `*.py[cod]`, `.pytest_cache/`, local `uploads/`.
+- Removed the duplicate root `.env.example`; the canonical reference is `smart-cafe/backend/.env.example` (placeholders/empty values only).
+- Added `smart-cafe/docs/SECURITY.md` with the rotation checklist, secret-handling rules, token-storage audit, and recommended HttpOnly strategy.
+
+#### Credentials requiring rotation (owner action — NOT performed by this audit)
+- `GROQ_API_KEY`: real key was in the leaked `.env`; revoke in Groq console and issue a new key.
+- `JWT_SECRET`: real signing secret was in the leaked `.env`; generate a new >=32-character value. Rotation invalidates existing staff access/refresh tokens (all staff must log in again).
+- Database password: the leaked copy contained placeholder `DB_USER:DB_PASSWORD` (no live DB credential observed). If a real password was ever placed there or reused elsewhere, change it and update `DATABASE_URL`/`TEST_DATABASE_URL`.
+- `PAYMENT_MOCK_SECRET`: was the public dev default `dev-mock-webhook-secret`; change it in any shared/dev environment. Mock is refused in production.
+- Any other real secret present in the leaked archive must be rotated.
+
+#### Frontend token storage audit (code unchanged; recommendation documented)
+- Staff access + refresh tokens, user, memberships, and active cafe are stored in `localStorage` (`frontend/src/services/apiClient.js`, `frontend/src/hooks/useSession.jsx`). Customer session/order tokens are likewise persisted in `localStorage` (`frontend/src/hooks/useCustomer.jsx`).
+- Risks: any XSS can read and exfiltrate both tokens; the 7-day refresh token allows persistent account takeover; tokens survive tabs/restarts; no HttpOnly boundary.
+- Existing mitigations: 15-minute access token, server-side refresh rotation + reuse detection that revokes the session (`backend/app/services/auth.py`), logout revocation (`apiClient`/`useSession`), Argon2 password hashing, generic auth errors, `Cache-Control: no-store`, and server-side membership/tenant checks.
+- Recommended production strategy (not implemented in this audit): short-lived access token in memory only; refresh token in an `HttpOnly; Secure; SameSite=Lax` cookie scoped to `/api/v1/auth`; CSRF protection (SameSite + token/custom header); `/auth/refresh` and `/auth/logout` read the cookie and rotate/clear it; keep reuse detection; re-bootstrap via `/auth/me`; CSP and dependency review. Full details in `SECURITY.md`.
+
+#### Repository cleanup
+- **Removed:** `smart-cafe/backend/.env`; root `docs/` mirror; root `.env.example`; `smart-cafe/backend/.venv`; `smart-cafe/frontend/node_modules`; `smart-cafe/frontend/dist`; all `__pycache__/`, `.pytest_cache/`, and `*.pyc`.
+- **Retained:** source code, tests, Alembic migrations `0001`–`0003`, `pnpm-lock.yaml`, `requirements*.txt`, canonical docs under `smart-cafe/docs/`, `.env.example` placeholders, READMEs.
+- **Canonical structure:** repository root = `cafe-w-ai` (`.gitignore`, `README.md`, `smart-cafe/`); application = `smart-cafe/backend` + `smart-cafe/frontend`; the single authoritative docs directory = `smart-cafe/docs/` (now also containing `SECURITY.md`).
+
+#### Phase 1 verification (code inspection + automated tests)
+- Login `POST /api/v1/auth/login`: Argon2 verification, generic `INVALID_CREDENTIALS`, inactive users rejected, `Cache-Control: no-store`, returns user + memberships.
+- Refresh `POST /api/v1/auth/refresh`: server-side session row lock, refresh token rotation, reuse of a rotated token revokes the session, expiry/revocation enforced.
+- Logout `POST /api/v1/auth/logout`: revokes session idempotently; access tokens tied to revoked/expired sessions are rejected in `deps.get_current_user`.
+- Membership selection: `X-Cafe-Id` selects a cafe only; `resolve_membership` verifies membership on the server; unknown/foreign cafe gives the same `CAFE_ACCESS_DENIED`.
+- Route guards: backend `require_role` (`AdminContext`/`CashierContext`) enforced on staff endpoints; frontend `RequireRole.jsx` redirects wrong roles and blocks users without membership. Dev preview (`import.meta.env.DEV`) can bypass UI guard for placeholder work only; production build requires a real session.
+- Tenant isolation: queries use `TenantContext.cafe_id`; `test_tenancy.py` (22), `test_auth.py` (28), `test_app.py` (8) all pass.
+- Result: **Phase 1 verified; 58 Phase 1 tests pass** (included in full suite).
+
+#### Phase 2 verification (code inspection + automated tests)
+- QR resolution `GET /public/qr/{public_token}` resolves table → cafe from unguessable token; no client-supplied `cafe_id` is trusted; each scan issues a fresh customer session (token hash stored, 12h expiry).
+- Customer session: hashed token lookup, expiry and inactive-cafe checks (`SESSION_EXPIRED` 401).
+- Menu retrieval `GET /public/sessions/{token}/menu`: cafe-scoped, only active/available categories/products/options; `Cache-Control: no-store`.
+- Product customization: `_validate_options` checks option/value ownership to the resolved cafe, active status, availability, SINGLE/max/required/min rules.
+- Cart/order creation: shared `services/orders.py`; item quantity validation; server-side price = product price + option deltas, line/total snapshots, transactional counter for per-cafe order number; failed item rolls back.
+- Secure order tracking: `GET /public/orders/{order_token}` uses hashed token, near-miss → 404; payment/cancel/status require order UUID + token, preventing IDOR/cross-order access.
+- Cross-tenant protection: products/options/session/menu all scoped to resolved cafe; `test_public_qr.py` (17 tests) passes.
+- **Scope reconciliation (stock reservation):** current `create_order` atomically locks affected products (`FOR UPDATE`, ordered by id), checks stock, decrements it, and writes a `SALE` movement at order creation; cancel/expiry releases stock with `RETURN`; verified payment only transitions payment/order status and never deducts stock again. This matches `PROJECT_CONTEXT.md` §6 and `API_CONTRACT.md` "Stock reservation policy". The older Phase 2 handoff lines claiming stock is not reserved were annotated as superseded. Payment features remain Phase 3 scope and were not added or modified in this audit.
+- Result: **Phase 2 verified; 17 Phase 2 tests pass** (included in full suite).
+
+#### Scope control — Phase 3–5 review (outside current verified scope)
+- Presence: migration `0003_phase_3_to_5_payments_inventory_admin_ai.py` and Phase 3–5 code exist from commit `d8faeb3`. They were not created by this audit and are not treated as "done" merely because files exist.
+- Implemented and covered by automated tests (25 tests, all pass in full suite):
+  - Phase 3 payments (12 tests): cashier queue/manual orders, mock gateway, HMAC-signed webhook, idempotency, amount mismatch rejection, lazy expiry, order/payment status consistency, stock reservation/release.
+  - Phase 4 admin/inventory (8 tests): product/category/option/table/staff/knowledge/settings CRUD, role guards, inventory adjustment + movement history, image upload.
+  - Phase 5 AI/reports (5 tests): Groq adapter exercised via injected fake provider, cafe-scoped retrieval, uncertainty handling, rate limit, paid-only reporting.
+- Incomplete / not production-ready:
+  - No real payment provider; mock only and refused in production (`PAYMENT_NOT_CONFIGURED`).
+  - Live Groq key not tested in this audit (tests stub the provider); AI rate limiting is in-memory per process.
+  - Payment/stock expiry is lazy (no background worker/scheduler).
+  - Uploads use local disk (`UPLOADS_DIR`); main frontend bundle > 500 kB.
+
+#### Tests / builds and actual results (executed 2026-12-24)
+- Environment: Python 3.12.4 (existing `.venv`), Node v22.23.2, pnpm, temporary PostgreSQL 17 cluster on port 55432 (created for tests, stopped and deleted afterwards). `.env` values were not needed.
+- Backend: `python -m pytest -q` → **100 passed in 260.37s** (test_app 8, test_auth 28, test_tenancy 22, test_public_qr 17, test_phase3_payments 12, test_phase4_admin 8, test_phase5_ai_reports 5).
+- Alembic clean DB (`smart_cafe_audit`): `upgrade head` → `0003 (head)`; `downgrade 0002` → `upgrade head` → `0003 (head)`. All succeeded.
+- Frontend: `pnpm build` → **success**, 2963 modules transformed, built in 7.71s, exit code 0. Only warning: main chunk 848.38 kB (> 500 kB) due to Recharts. No frontend automated tests exist.
+- Artifacts (`.venv`, `node_modules`, `dist`, caches) were removed **after** these runs, so reruns require `python -m venv ...` / `pip install -r requirements-dev.txt` and `pnpm install`.
+
+#### Remaining risks
+- Exposed Groq key and JWT secret remain valid until the owner rotates them; deleting `.env` does not revoke them.
+- Staff/customer tokens still use `localStorage`; XSS can steal them until the recommended cookie strategy is implemented.
+- Mock gateway only; no real payment provider.
+- AI provider not live-tested; in-memory per-process rate limiting.
+- Lazy expiry, local-disk uploads, large JS bundle.
+- `.env.example` keeps dev defaults (e.g. mock webhook secret); replace all secrets in shared/prod environments.
+
+#### Next recommended phase
+- **Phase 6 (security & deployment), in order:** (1) rotate `GROQ_API_KEY`, `JWT_SECRET`, DB password if applicable, and `PAYMENT_MOCK_SECRET`; recreate local `.env` from `.env.example`; (2) implement HttpOnly refresh-token cookie + CSRF/CORS tests; (3) real payment gateway sandbox + webhook verification; (4) live Groq key smoke test in Indonesian/English; (5) production-like deployment with secret manager, persistent upload storage, and end-to-end smoke tests. Do not start new Phase 3–5 features before this.

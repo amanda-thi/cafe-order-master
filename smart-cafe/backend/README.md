@@ -2,7 +2,9 @@
 
 FastAPI, SQLAlchemy 2, Alembic, PostgreSQL. Needs Python 3.11+ (tested on Python 3.13) and PostgreSQL (tested on 16/17).
 
-Covers Phase 1–5: staff auth + multi-tenancy, customer QR ordering, cashier POS + payments (mock gateway), admin CRUD + finished-product inventory, customer AI (Groq adapter) + sales reports. Phase 6 configuration/docs are included; a real payment provider, a live Groq key, and production deployment are still pending.
+Covers Phase 1–5: staff auth + multi-tenancy, customer QR ordering, cashier POS + payments (mock gateway), admin CRUD + finished-product inventory, customer AI (Groq adapter) + sales reports. Phase 6 configuration/docs are included; a real payment provider, a live Groq key, and production deployment are still pending. Phase 1–2 were verified by the 2026-12-24 audit; Phase 3–5 code/tests exist but remain outside that verified scope.
+
+> **Secrets:** the exposed `smart-cafe/backend/.env` was removed from the deliverable. Recreate it from `.env.example` only after rotating `GROQ_API_KEY`, `JWT_SECRET`, any real database password, and `PAYMENT_MOCK_SECRET`. See [`../docs/SECURITY.md`](../docs/SECURITY.md). Never commit or archive `.env`.
 
 ## Menjalankan
 
@@ -97,7 +99,7 @@ Perintah kedua mencetak URL `http://localhost:5173/qr/demo-meja-1`. Harga di `ap
 pytest
 ```
 
-Tes **menghapus seluruh isi** database `TEST_DATABASE_URL` (skema dibuat ulang via `alembic upgrade head`). Tes menolak jalan jika nama database tidak berakhiran `_test`. Suite saat ini mencakup Phase 1–5 (auth, multi-tenant, QR ordering, payments/webhooks/stock, admin/inventory, AI/reports) — 100 tes.
+Tes **menghapus seluruh isi** database `TEST_DATABASE_URL` (skema dibuat ulang via `alembic upgrade head`). Tes menolak jalan jika nama database tidak berakhiran `_test`. Suite saat ini mencakup Phase 1–5 (auth, multi-tenant, QR ordering, payments/webhooks/stock, admin/inventory, AI/reports) — 100 tes. Hasil audit 2026-12-24: **100 passed** (Phase 1: 58, Phase 2: 17, Phase 3–5: 25); `alembic upgrade head` pada database bersih + round-trip `downgrade 0002`/`upgrade head` sukses; `pnpm build` sukses (2.963 modul, peringatan chunk >500 kB).
 
 Contoh di Windows PowerShell:
 

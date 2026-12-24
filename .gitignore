@@ -1,7 +1,22 @@
-﻿node_modules/
+﻿# Dependencies / build output
+node_modules/
 dist/
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets: never commit real environment files. Only placeholders in .env.example.
 .env
 .env.*
 !.env.example
-.DS_Store
+
+# Local runtime data
+uploads/
 *.log
+.DS_Store
